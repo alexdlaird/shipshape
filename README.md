@@ -219,7 +219,7 @@ Each action's inputs and outputs are documented in its `action.yml`. For complet
 the reusable release workflows in
 [`alexdlaird/.github`](https://github.com/alexdlaird/.github/tree/main/.github/workflows), and the projects that
 release with them, like [`pyngrok`](https://github.com/alexdlaird/pyngrok/blob/main/.github/workflows/release.yml)
-and [Helium](https://github.com/HeliumEdu/frontend/blob/main/.github/workflows/release.yml).
+and [Helium](https://github.com/inertlabs/frontend/blob/main/.github/workflows/release.yml).
 
 | Action | Does |
 |---|---|
