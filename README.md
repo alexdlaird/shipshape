@@ -191,6 +191,7 @@ jobs:
       checks: read
     outputs:
       runs-on: ${{ steps.pick.outputs.runs-on }}
+      self-hosted: ${{ steps.pick.outputs.self-hosted }}
     steps:
       - name: Pick the runner
         id: pick
@@ -202,16 +203,29 @@ jobs:
   test:
     needs: [runner]
     runs-on: ${{ fromJSON(needs.runner.outputs.runs-on) }}
+
+  probe:
+    needs: [runner]
+    if: needs.runner.outputs.self-hosted == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 1
+    continue-on-error: true
+    steps:
+      - run: echo "GitHub-hosted runners are available"
 ```
 
 GitHub refuses to start a private repo's GitHub-hosted jobs once the account's included minutes run out (or a payment
 fails), and a refused job can't react.
 [`pick-runner`](https://github.com/alexdlaird/shipshape/blob/main/pick-runner/action.yml) reads the history instead:
 if the latest GitHub-hosted job this billing cycle was refused, the run's jobs go to self-hosted runners; if it ran, or
-there was none, to GitHub-hosted ones. Minutes are per account, so `repo-slugs` can read other repos' history too.
+there was none, to GitHub-hosted ones. Minutes are per account, so `repo-slugs` can read other repos' history too, with
+a `token` that can read them (the run's own token reads only its repo).
 
 The picker's own job must run on a self-hosted runner, since a GitHub-hosted one is refused too. The first run after
 minutes run out is refused before the picker can know; re-run all its jobs (not only the failed ones) so it picks again.
+
+While the jobs go to self-hosted runners, nothing tries a GitHub-hosted one, so the `probe` job above does: refused, it
+keeps the evidence current; started, the next run goes back to GitHub-hosted runners, whenever minutes return.
 
 ## Documentation
 
