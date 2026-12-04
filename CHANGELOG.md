@@ -6,6 +6,15 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased](https://github.com/alexdlaird/shipshape/compare/1.4.5...HEAD)
 
+### Added
+
+- `prepare-release`'s `co-authors` output, a `Co-authored-by` trailer for each person who authored or co-authored the
+  released commits, so a squash release credits them.
+
+### Fixed
+
+- `prepare-release`'s commit-subject notes leave out merge commits.
+
 ## [1.4.5](https://github.com/alexdlaird/shipshape/compare/1.4.4...1.4.5) - 2026-11-19
 
 ### Added

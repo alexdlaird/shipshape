@@ -139,7 +139,8 @@ commit, before a deploy reports itself to Sentry, which needs the release to exi
 [`prepare-release`](https://github.com/alexdlaird/shipshape/blob/main/prepare-release/action.yml) moves a
 `CHANGELOG.md`'s `[Unreleased]` entries under the dated version and returns them as release notes, checking along the
 way that a minor or major has entries and that breaking changes ship in a major. Without a changelog
-(`changelog: false`), the notes are the released commits' subjects.
+(`changelog: false`), the notes are the released commits' subjects. Given the `tested-sha`, its `co-authors` output
+holds a `Co-authored-by` trailer for each person who authored or co-authored the released commits.
 
 ```yaml
 - name: Prepare release notes

@@ -26,9 +26,12 @@ class TestPrepareRelease(ActionTestCase):
         self.tested_sha = self.git("rev-parse", "HEAD")
         self.git("switch", "-q", "main")
 
-    def prepare_release(self, version, parts="3"):
+    def given_commit_by(self, author, message="commit"):
+        self.git("commit", "-q", "--allow-empty", "--author", author, "-m", message)
+
+    def prepare_release(self, version, parts="3", tested_sha=""):
         return self.run_action("prepare-release", VERSION=version, VERSION_PARTS=parts, REPO_SLUG="owner/repo",
-                               CHANGELOG="true", TESTED_SHA="")
+                               CHANGELOG="true", TESTED_SHA=tested_sha)
 
     def commit_notes(self):
         return self.run_action("prepare-release", VERSION="", VERSION_PARTS="3", REPO_SLUG="", CHANGELOG="false",
@@ -214,3 +217,74 @@ class TestPrepareRelease(ActionTestCase):
         # THEN
         self.assert_succeeds(result)
         self.assertEqual("- (no commits found)", self.outputs()["release_notes"])
+
+    def test_without_changelog_leaves_out_merges(self):
+        # GIVEN
+        self.given_develop_commits("Add sharing")
+        self.git("switch", "-q", "-c", "side", "develop")
+        self.given_commit("Fix sign-in")
+        self.git("switch", "-q", "develop")
+        self.git("merge", "-q", "--no-ff", "-m", "[skip ci] Merge main into develop", "side")
+        self.tested_sha = self.git("rev-parse", "HEAD")
+        self.git("switch", "-q", "main")
+
+        # WHEN
+        result = self.commit_notes()
+
+        # THEN
+        self.assert_succeeds(result)
+        self.assertEqual("- Fix sign-in\n- Add sharing", self.outputs()["release_notes"])
+
+    def test_credits_each_released_author_once_as_a_co_author(self):
+        # GIVEN
+        self.given_commit()
+        self.git("switch", "-q", "-c", "develop")
+        self.given_commit_by("Ada Lovelace <ada@example.com>", "Add sharing")
+        self.given_commit_by("Grace Hopper <grace@example.com>",
+                             "Fix sign-in\n\nCo-authored-by: Alan Turing <alan@example.com>")
+        self.given_commit_by("Ada Lovelace <ADA@example.com>", "Fix sharing")
+        self.tested_sha = self.git("rev-parse", "HEAD")
+        self.git("switch", "-q", "main")
+
+        # WHEN
+        result = self.commit_notes()
+
+        # THEN
+        self.assert_succeeds(result)
+        self.assertEqual("Co-authored-by: Ada Lovelace <ada@example.com>\n"
+                         "Co-authored-by: Grace Hopper <grace@example.com>\n"
+                         "Co-authored-by: Alan Turing <alan@example.com>", self.outputs()["co_authors"])
+
+    def test_leaves_bots_out_of_co_authors(self):
+        # GIVEN
+        self.given_commit()
+        self.git("switch", "-q", "-c", "develop")
+        self.given_commit_by("renovate[bot] <29139614+renovate[bot]@users.noreply.github.com>", "Update deps")
+        self.given_commit_by("inertlabs-bot[bot] <1+inertlabs-bot[bot]@users.noreply.github.com>",
+                             "Bump version to 1.0.1")
+        self.tested_sha = self.git("rev-parse", "HEAD")
+        self.git("switch", "-q", "main")
+
+        # WHEN
+        result = self.commit_notes()
+
+        # THEN
+        self.assert_succeeds(result)
+        self.assertEqual("", self.outputs()["co_authors"])
+
+    def test_credits_co_authors_in_a_changelog_release(self):
+        # GIVEN
+        self.given_changelog("\n### Fixed\n\n- A fix.\n")
+        self.git("add", "CHANGELOG.md")
+        self.given_commit()
+        self.git("switch", "-q", "-c", "develop")
+        self.given_commit_by("Ada Lovelace <ada@example.com>", "Fix sharing")
+        tested_sha = self.git("rev-parse", "HEAD")
+        self.git("switch", "-q", "main")
+
+        # WHEN
+        result = self.prepare_release("9.1.1", tested_sha=tested_sha)
+
+        # THEN
+        self.assert_succeeds(result)
+        self.assertEqual("Co-authored-by: Ada Lovelace <ada@example.com>", self.outputs()["co_authors"])

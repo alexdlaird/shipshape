@@ -1,5 +1,5 @@
 name: 'Prepare Release'
-description: "Prepare a squash release's notes. With changelog: check the version against CHANGELOG.md, move [Unreleased] under that version, and return its section. Without: return the released commits' subjects (main..tested commit), leaving out version bumps."
+description: "Prepare a squash release's notes. With changelog: check the version against CHANGELOG.md, move [Unreleased] under that version, and return its section. Without: return the released commits' subjects (main..tested commit), leaving out merges and version bumps. With a tested commit, also credit the released commits' authors and co-authors."
 
 inputs:
   version:
@@ -15,11 +15,11 @@ inputs:
     required: false
     default: 'true'
   tested-sha:
-    description: "The commit being released (for commit-subject notes)"
+    description: "The commit being released (for commit-subject notes and co-authors)"
     required: false
     default: ''
   base:
-    description: "The ref the release is cut onto; commits since it make the notes (for commit-subject notes)"
+    description: "The ref the release is cut onto; commits since it make the notes (for commit-subject notes and co-authors)"
     required: false
     default: 'main'
   repo-slug:
@@ -37,6 +37,9 @@ outputs:
   release-notes:
     description: "The release notes: the changelog section, or the commit subjects (for the GitHub release body)"
     value: ${{ steps.compute.outputs.release_notes }}
+  co-authors:
+    description: "A Co-authored-by trailer per line for each person who authored or co-authored the released commits, leaving out bots; empty without a tested commit"
+    value: ${{ steps.compute.outputs.co_authors }}
 
 runs:
   using: 'composite'

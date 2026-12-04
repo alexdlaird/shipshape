@@ -5,7 +5,7 @@ import os
 import re
 import subprocess
 import uuid
-from typing import List, Optional, Tuple
+from typing import Dict, List, Optional, Tuple
 
 from shipshape import fail
 
@@ -15,24 +15,45 @@ RELEASE_HEADER_PATTERN = re.compile(r"^## \[\d")
 RELEASE_VERSION_PATTERN = re.compile(r"^## \[(\d+\.\d+(?:\.\d+)?)\]")
 VERSION_HEADER_PATTERN = re.compile(r"^## \[\d+\.\d+(?:\.\d+)?\]", re.MULTILINE)
 BREAKING_PATTERN = re.compile(r"^### Breaking", re.MULTILINE)
+PERSON_PATTERN = re.compile(r"^.+ <(?P<email>[^<>]+)>$")
 
 
-def write_release_outputs(release_notes: str, **outputs: str) -> None:
+def write_release_outputs(release_notes: str, co_authors: str, **outputs: str) -> None:
     delimiter = f"ghadelimiter_{uuid.uuid4()}"
     with open(os.environ["GITHUB_OUTPUT"], "a") as f:
         for name, value in outputs.items():
             f.write(f"{name}={value}\n")
         f.write(f"release_notes<<{delimiter}\n{release_notes}\n{delimiter}\n")
+        f.write(f"co_authors<<{delimiter}\n{co_authors}\n{delimiter}\n")
 
 
 def commit_notes(base: str, tested_sha: str) -> str:
     """
-    Get the released commits' subjects as release notes, leaving out version bumps.
+    Get the released commits' subjects as release notes, leaving out merges and version bumps.
     """
-    log = subprocess.run(["git", "log", "--pretty=format:- %s", f"{base}..{tested_sha}"], check=True,
-                         capture_output=True, text=True).stdout
+    log = subprocess.run(["git", "log", "--no-merges", "--pretty=format:- %s", f"{base}..{tested_sha}"],
+                         check=True, capture_output=True, text=True).stdout
     subjects = [line for line in log.splitlines() if not line.startswith("- Bump version to ")]
     return "\n".join(subjects) or "- (no commits found)"
+
+
+def co_authors(base: str, tested_sha: str) -> str:
+    """
+    Get a Co-authored-by trailer for each person who authored or co-authored the released commits, oldest first,
+    leaving out bots.
+    """
+    if not tested_sha:
+        return ""
+    log = subprocess.run(["git", "log", "--no-merges", "--reverse",
+                          "--format=%aN <%aE>%n%(trailers:key=Co-authored-by,valueonly)", f"{base}..{tested_sha}"],
+                         check=True, capture_output=True, text=True).stdout
+    people: Dict[str, str] = {}
+    for line in log.splitlines():
+        person = line.strip()
+        match = PERSON_PATTERN.match(person)
+        if match and "[bot]" not in person:
+            people.setdefault(match.group("email").lower(), person)
+    return "\n".join(f"Co-authored-by: {person}" for person in people.values())
 
 
 def parts(version: str) -> Tuple[int, int, int]:
@@ -129,8 +150,10 @@ def release_changelog(new_version: str, two_part: bool, repo_slug: str) -> Tuple
 
 
 def main() -> None:
+    base = os.environ.get("BASE", "main")
+    tested_sha = os.environ["TESTED_SHA"]
     if os.environ["CHANGELOG"] != "true":
-        write_release_outputs(commit_notes(os.environ.get("BASE", "main"), os.environ["TESTED_SHA"]))
+        write_release_outputs(commit_notes(base, tested_sha), co_authors(base, tested_sha))
         return
 
     new_version = os.environ["VERSION"]
@@ -139,7 +162,8 @@ def main() -> None:
         fail("A changelog release needs \"version\" and \"repo-slug\"")
 
     old_version, release_notes = release_changelog(new_version, os.environ["VERSION_PARTS"] == "2", repo_slug)
-    write_release_outputs(release_notes, new_version=new_version, old_version=old_version or "")
+    write_release_outputs(release_notes, co_authors(base, tested_sha), new_version=new_version,
+                          old_version=old_version or "")
 
 
 if __name__ == "__main__":
