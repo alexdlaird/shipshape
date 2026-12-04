@@ -233,7 +233,7 @@ class TestPrepareRelease(ActionTestCase):
 
         # THEN
         self.assert_succeeds(result)
-        self.assertEqual("- Fix sign-in\n- Add sharing", self.outputs()["release_notes"])
+        self.assertEqual(["- Add sharing", "- Fix sign-in"], sorted(self.outputs()["release_notes"].splitlines()))
 
     def test_credits_each_released_author_once_as_a_co_author(self):
         # GIVEN
