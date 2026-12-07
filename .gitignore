@@ -4,5 +4,5 @@
 __pycache__
 .coverage
 *.log
-venv
+.venv
 build
