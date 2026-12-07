@@ -8,7 +8,7 @@ OWNER="$GITHUB_REPOSITORY run $GITHUB_RUN_ID attempt $GITHUB_RUN_ATTEMPT"
 
 # Whether [pid] is a live runner job process (an id reused by something else isn't).
 is_job_process() {
-  ps -o command= -p "$1" 2>/dev/null | grep -q 'Runner\.Worker'
+  grep -q 'Runner\.Worker' <<< "$(ps -o command= -p "$1" 2>/dev/null)"
 }
 
 # The job's runner process (Runner.Worker), which lives exactly as long as the job. This step's own shell exits with
