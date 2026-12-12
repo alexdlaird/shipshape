@@ -179,7 +179,8 @@ holds a `Co-authored-by` trailer for each person who authored or co-authored the
 
 The lock lets deploys from many repos take turns on one Mac, since they share its keychain and provisioning profiles.
 [`pod-install`](https://github.com/alexdlaird/shipshape/blob/main/pod-install/action.yml) forces CocoaPods' CDN client
-onto HTTP/1.1 and retries transient CDN errors.
+onto HTTP/1.1 and retries transient CDN errors. It caches CocoaPods' download cache, keyed on `Podfile.lock`;
+`pod install` still runs in full, so the cache only saves re-downloading the pinned, checksummed pods.
 
 ### Pick a Runner When Minutes Run Out
 

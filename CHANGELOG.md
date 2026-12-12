@@ -6,6 +6,10 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased](https://github.com/alexdlaird/shipshape/compare/1.4.7...HEAD)
 
+### Added
+
+- `pod-install` caches CocoaPods' download cache, keyed on `Podfile.lock`.
+
 ## [1.4.7](https://github.com/alexdlaird/shipshape/compare/1.4.6...1.4.7) - 2026-12-07
 
 ### Fixed
