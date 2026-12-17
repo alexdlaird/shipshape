@@ -243,6 +243,7 @@ and [Helium](https://github.com/inertlabs/frontend/blob/main/.github/workflows/r
 | [`next-version`](https://github.com/alexdlaird/shipshape/blob/main/next-version/action.yml) | Compute the next version from the last release tag |
 | [`check-unreleased`](https://github.com/alexdlaird/shipshape/blob/main/check-unreleased/action.yml) | Fail if a version is already tagged |
 | [`verify-tree`](https://github.com/alexdlaird/shipshape/blob/main/verify-tree/action.yml) | Fail unless the code about to ship is the tested commit's |
+| [`check-stranded`](https://github.com/alexdlaird/shipshape/blob/main/check-stranded/action.yml) | Fail if the base has commits the tested commit lacks, unless each is an untagged release it supersedes |
 | [`run-workflow`](https://github.com/alexdlaird/shipshape/blob/main/run-workflow/action.yml) | Run a workflow and wait for that run, failing if it fails |
 | [`resolve-release`](https://github.com/alexdlaird/shipshape/blob/main/resolve-release/action.yml) | Resolve a released version, and its commit and `Build-Run` from its tag |
 | [`wait-for-ci`](https://github.com/alexdlaird/shipshape/blob/main/wait-for-ci/action.yml) | Wait for a commit's CI push run, re-running failed jobs once or starting one if missing |

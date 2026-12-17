@@ -6,6 +6,11 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased](https://github.com/alexdlaird/shipshape/compare/1.4.8...HEAD)
 
+### Added
+
+- `check-stranded`, to fail a release over commits on the base the tested commit lacks, unless each is an untagged
+  release of its version and code, which it supersedes.
+
 ## [1.4.8](https://github.com/alexdlaird/shipshape/compare/1.4.7...1.4.8) - 2026-12-12
 
 ### Added

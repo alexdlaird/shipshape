@@ -1,0 +1,45 @@
+name: 'Check Stranded'
+description: "Fail if the base has commits the tested commit's history lacks, unless each is author-email's untagged release of this version, of code in that history; the release supersedes those."
+
+inputs:
+  tested-sha:
+    description: "The commit CI tested, about to be released"
+    required: true
+  version:
+    description: "The version about to be released"
+    required: true
+  author-email:
+    description: "The email the release commits are authored with"
+    required: true
+  changelog:
+    description: "Whether the release rewrites CHANGELOG.md (\"true\")"
+    required: false
+    default: 'false'
+  base:
+    description: "The branch the release is cut onto"
+    required: false
+    default: 'main'
+  branch:
+    description: "The branch the tested commit is on"
+    required: false
+    default: 'develop'
+
+outputs:
+  superseding:
+    description: "\"true\" when the release supersedes stranded releases on the base"
+    value: ${{ steps.check.outputs.superseding }}
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Check the base for stranded releases
+      id: check
+      shell: bash
+      env:
+        TESTED_SHA: ${{ inputs.tested-sha }}
+        VERSION: ${{ inputs.version }}
+        AUTHOR_EMAIL: ${{ inputs.author-email }}
+        CHANGELOG: ${{ inputs.changelog }}
+        BASE: ${{ inputs.base }}
+        BRANCH: ${{ inputs.branch }}
+      run: "${{ github.action_path }}/check-stranded.sh"
