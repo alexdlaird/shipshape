@@ -4,7 +4,9 @@ All notable changes to this project will be documented in this file.
 
 This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased](https://github.com/alexdlaird/shipshape/compare/1.4.8...HEAD)
+## [Unreleased](https://github.com/alexdlaird/shipshape/compare/1.4.9...HEAD)
+
+## [1.4.9](https://github.com/alexdlaird/shipshape/compare/1.4.8...1.4.9) - 2026-12-17
 
 ### Added
 
