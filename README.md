@@ -80,6 +80,10 @@ tested the commit, whose artifacts are what the release ships. If no push run re
 (5 minutes), it starts a fresh one on the branch (with `dispatch-inputs`, one `name=value` per line) and waits on
 that instead.
 
+A job GitHub never gave a runner doesn't fail the wait, which goes on through each retry, until `timeout-minutes`
+(2 hours). If nothing, like [`retry-unacquired`](#retry-jobs-that-never-got-a-runner), retries the job within
+`retry-wait-seconds` (5 minutes), `wait-for-ci` does.
+
 ### Deploy as Its Own Run
 
 [`run-workflow`](https://github.com/alexdlaird/shipshape/blob/main/run-workflow/action.yml) starts a workflow and waits
@@ -229,6 +233,38 @@ minutes run out is refused before the picker can know; re-run all its jobs (not 
 While the jobs go to self-hosted runners, nothing tries a GitHub-hosted one, so the `probe` job above does: refused, it
 keeps the evidence current; started, the next run goes back to GitHub-hosted runners, whenever minutes return.
 
+### Retry Jobs That Never Got a Runner
+
+```yaml
+on:
+  workflow_run:
+    workflows: [ Build ]
+    types: [ completed ]
+
+concurrency:
+  group: retry-unacquired-${{ github.event.workflow_run.id }}
+
+jobs:
+  retry:
+    if: github.event.workflow_run.conclusion == 'failure'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+      checks: read
+    steps:
+      - uses: alexdlaird/shipshape/retry-unacquired@v1
+        with:
+          run-id: ${{ github.event.workflow_run.id }}
+          token: ${{ github.token }}
+```
+
+When GitHub is short on runners, it cancels a job that waited too long for one, and the run (and its badge) fails.
+[`retry-unacquired`](https://github.com/alexdlaird/shipshape/blob/main/retry-unacquired/action.yml) re-runs those jobs
+until each gets a runner. It leaves a run alone if any job failed for another reason, or once a newer run of the
+workflow starts on the branch.
+
+Leave out workflows that release or deploy: a re-run repeats the jobs that depend on the retried one, too.
+
 ## Documentation
 
 Each action's inputs and outputs are documented in its `action.yml`. For complete workflows built from them, see
@@ -254,6 +290,7 @@ and [Helium](https://github.com/inertlabs/frontend/blob/main/.github/workflows/r
 | [`pod-install`](https://github.com/alexdlaird/shipshape/blob/main/pod-install/action.yml) | Run `pod install`, surviving CocoaPods' CDN |
 | [`select-xcode`](https://github.com/alexdlaird/shipshape/blob/main/select-xcode/action.yml) | Select the newest stable Xcode |
 | [`pick-runner`](https://github.com/alexdlaird/shipshape/blob/main/pick-runner/action.yml) | Pick GitHub-hosted or self-hosted runners by whether minutes ran out |
+| [`retry-unacquired`](https://github.com/alexdlaird/shipshape/blob/main/retry-unacquired/action.yml) | Re-run a run's jobs that never got a runner until they do |
 
 ## Contributing
 

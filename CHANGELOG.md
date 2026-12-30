@@ -6,6 +6,17 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased](https://github.com/alexdlaird/shipshape/compare/1.4.9...HEAD)
 
+### Added
+
+- `retry-unacquired`, to re-run a run that failed only because GitHub never gave one of its jobs a runner, until every
+  job gets one.
+
+### Changed
+
+- `wait-for-ci` waits up to 2 hours by default, and waits through the retries of a job GitHub never gave a runner,
+  re-running it if nothing else does within `retry-wait-seconds`.
+- `wait-for-ci` keeps waiting when GitHub fails to answer a check on the run.
+
 ## [1.4.9](https://github.com/alexdlaird/shipshape/compare/1.4.8...1.4.9) - 2026-12-17
 
 ### Added

@@ -1,0 +1,52 @@
+name: 'Retry Unacquired'
+description: "Re-run a workflow run that failed only because GitHub never gave one of its jobs a runner, until every job gets one. A run with any other failure is left alone."
+
+inputs:
+  run-id:
+    description: "The workflow run to watch"
+    required: true
+  token:
+    description: "A token that can re-run workflows (actions: write) and read check-run annotations (checks: read)"
+    required: true
+  repo-slug:
+    description: "The run's repo, as owner/repo"
+    required: false
+    default: ${{ github.repository }}
+  unacquired-message:
+    description: "Text in the annotation of a job that never got a runner"
+    required: false
+    default: 'not acquired by Runner'
+  max-attempts:
+    description: "The run attempt to give up after"
+    required: false
+    default: '50'
+  timeout-minutes:
+    description: "How long to keep retrying"
+    required: false
+    default: '330'
+  poll-seconds:
+    description: "How often to check the run"
+    required: false
+    default: '60'
+
+outputs:
+  reason:
+    description: "Why the retries ended"
+    value: ${{ steps.retry.outputs.reason }}
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Re-run until every job gets a runner
+      id: retry
+      shell: bash
+      env:
+        PYTHONPATH: ${{ github.action_path }}/..
+        GH_TOKEN: ${{ inputs.token }}
+        RUN_ID: ${{ inputs.run-id }}
+        REPO_SLUG: ${{ inputs.repo-slug }}
+        UNACQUIRED_MESSAGE: ${{ inputs.unacquired-message }}
+        MAX_ATTEMPTS: ${{ inputs.max-attempts }}
+        TIMEOUT_MINUTES: ${{ inputs.timeout-minutes }}
+        POLL_SECONDS: ${{ inputs.poll-seconds }}
+      run: python3 "${{ github.action_path }}/retry-unacquired.py"

@@ -1,5 +1,5 @@
 name: 'Wait for CI'
-description: "Wait for the push run of a CI workflow on a branch's HEAD commit to succeed, re-running its failed jobs once if it already failed, or starting a fresh run if the push never started one. Fails if the branch moves first."
+description: "Wait for the push run of a CI workflow on a branch's HEAD commit to succeed, re-running its failed jobs once if it already failed, or starting a fresh run if the push never started one. A job GitHub never gave a runner doesn't fail the wait, which goes on through its retries. Fails if the branch moves first."
 
 inputs:
   token:
@@ -22,7 +22,7 @@ inputs:
   timeout-minutes:
     description: "How long to wait for the run to finish"
     required: false
-    default: '60'
+    default: '120'
   poll-seconds:
     description: "How often to check the run once it has started"
     required: false
@@ -33,6 +33,10 @@ inputs:
     default: '5'
   push-wait-seconds:
     description: "How long to wait for the push run to register before starting a fresh run"
+    required: false
+    default: '300'
+  retry-wait-seconds:
+    description: "How long to wait for something else to retry a run whose jobs never got a runner before re-running them"
     required: false
     default: '300'
   dispatch-inputs:
@@ -62,5 +66,6 @@ runs:
         POLL_SECONDS: ${{ inputs.poll-seconds }}
         SETTLE_SECONDS: ${{ inputs.settle-seconds }}
         PUSH_WAIT_SECONDS: ${{ inputs.push-wait-seconds }}
+        RETRY_WAIT_SECONDS: ${{ inputs.retry-wait-seconds }}
         DISPATCH_INPUTS: ${{ inputs.dispatch-inputs }}
       run: python3 "${{ github.action_path }}/wait-for-ci.py"

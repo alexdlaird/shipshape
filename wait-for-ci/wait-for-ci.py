@@ -5,7 +5,7 @@ import os
 import time
 from typing import Any, Dict, Optional
 
-from shipshape import fail, gh, parse_inputs, write_outputs
+from shipshape import GitHubUnavailable, fail, gh, parse_inputs, try_gh, try_gh_api, unsuccessful_jobs, write_outputs
 
 # A wait for a re-run to start takes this many settle intervals at most
 SETTLE_ATTEMPTS = 12
@@ -38,6 +38,35 @@ def dispatch_run(repo_slug: str, workflow: str, sha: str, branch: str, inputs: D
     return run
 
 
+def only_lacked_runners(repo_slug: str, run: Dict[str, Any]) -> bool:
+    """
+    Whether a completed run failed only because GitHub never gave some of its jobs a runner. It cancels those jobs, but
+    concludes the run a failure, where a run someone cancels concludes cancelled.
+    """
+    if run["conclusion"] != "failure":
+        return False
+    jobs = unsuccessful_jobs(repo_slug, run)
+    return bool(jobs) and all(job["conclusion"] == "cancelled" and not job.get("runner_name") for job in jobs)
+
+
+def rerun_failed_jobs(repo_slug: str, run: Dict[str, Any], settle_seconds: int) -> None:
+    """
+    Re-run a completed run's failed jobs, and wait for the new attempt to register. Something else re-running them
+    first is as good.
+    """
+    path = f"repos/{repo_slug}/actions/runs/{run['id']}"
+    try:
+        try_gh("run", "rerun", str(run["id"]), "--failed", "--repo", repo_slug)
+    except GitHubUnavailable:
+        if try_gh_api(path)["run_attempt"] == run["run_attempt"]:
+            raise
+        return
+    for _ in range(SETTLE_ATTEMPTS):
+        time.sleep(settle_seconds)
+        if try_gh_api(path)["run_attempt"] > run["run_attempt"]:
+            return
+
+
 def main() -> None:
     repo_slug = os.environ["REPO_SLUG"]
     workflow = os.environ["WORKFLOW"]
@@ -47,6 +76,7 @@ def main() -> None:
     poll_seconds = int(os.environ.get("POLL_SECONDS", "30"))
     settle_seconds = int(os.environ.get("SETTLE_SECONDS", "5"))
     push_wait_seconds = int(os.environ.get("PUSH_WAIT_SECONDS", "300"))
+    retry_wait_seconds = int(os.environ.get("RETRY_WAIT_SECONDS", "300"))
     dispatch_inputs = parse_inputs(os.environ.get("DISPATCH_INPUTS", ""))
     deadline = time.time() + timeout_minutes * 60
 
@@ -69,22 +99,36 @@ def main() -> None:
 
     if latest["status"] == "completed" and latest.get("conclusion") != "success":
         print(f"{workflow} run {run_id} concluded \"{latest.get('conclusion')}\"; re-running its failed jobs")
-        gh("run", "rerun", str(run_id), "--failed", "--repo", repo_slug)
-        for _ in range(SETTLE_ATTEMPTS):
-            time.sleep(settle_seconds)
-            if gh_api(f"repos/{repo_slug}/actions/runs/{run_id}")["run_attempt"] > latest["run_attempt"]:
-                break
+        try:
+            rerun_failed_jobs(repo_slug, latest, settle_seconds)
+        except GitHubUnavailable as error:
+            fail(str(error))
     else:
         print(f"Tracking {workflow} run {run_id} (status={latest['status']})")
 
+    unacquired_attempt = 0
+    retry_deadline = 0.0
     while time.time() < deadline:
-        run = gh_api(f"repos/{repo_slug}/actions/runs/{run_id}")
-        if run["status"] == "completed":
-            if run.get("conclusion") == "success":
-                print(f"{workflow} run {run_id} succeeded on {branch} HEAD")
-                return
-            fail(f"{workflow} run {run_id} concluded \"{run.get('conclusion') or ''}\"")
-        print(f"{workflow} run {run_id} status={run['status']} ({int(deadline - time.time())}s remaining)")
+        try:
+            run = try_gh_api(f"repos/{repo_slug}/actions/runs/{run_id}")
+            status = run["status"]
+            if status == "completed":
+                if run.get("conclusion") == "success":
+                    print(f"{workflow} run {run_id} succeeded on {branch} HEAD")
+                    return
+                if not only_lacked_runners(repo_slug, run):
+                    fail(f"{workflow} run {run_id} concluded \"{run.get('conclusion') or ''}\"")
+                status = f"waiting for a retry, since attempt {run['run_attempt']} never got a runner"
+                if run["run_attempt"] != unacquired_attempt:
+                    unacquired_attempt = run["run_attempt"]
+                    retry_deadline = time.time() + retry_wait_seconds
+                elif time.time() >= retry_deadline:
+                    print(f"Nothing retried {workflow} run {run_id}; re-running its failed jobs")
+                    rerun_failed_jobs(repo_slug, run, settle_seconds)
+                    continue
+            print(f"{workflow} run {run_id} status={status} ({int(deadline - time.time())}s remaining)", flush=True)
+        except GitHubUnavailable as error:
+            print(f"::warning::{error}; trying again", flush=True)
         time.sleep(poll_seconds)
 
     fail(f"Timed out waiting for {workflow} run {run_id} after {timeout_minutes} minutes")
