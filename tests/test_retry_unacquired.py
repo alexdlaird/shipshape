@@ -93,7 +93,7 @@ class TestRetryUnacquired(ActionTestCase):
         self.assertEqual(["run rerun 42 --failed --repo owner/repo"] * expected,
                          [call for call in self.calls() if call.startswith("run rerun")])
 
-    def retry_unacquired(self, failed_calls=(), stale_reads=0, max_attempts=50, timeout_minutes=1):
+    def retry_unacquired(self, failed_calls=(), stale_reads=0, max_attempts=20, timeout_minutes=1):
         return self.run_action("retry-unacquired", GH_TOKEN="token", RUN_ID="42", REPO_SLUG="owner/repo",
                                UNACQUIRED_MESSAGE="not acquired by Runner", MAX_ATTEMPTS=str(max_attempts),
                                TIMEOUT_MINUTES=str(timeout_minutes), POLL_SECONDS="0", FAKE_STATE=self.fake_state,

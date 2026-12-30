@@ -19,7 +19,7 @@ inputs:
   max-attempts:
     description: "The run attempt to give up after"
     required: false
-    default: '50'
+    default: '20'
   timeout-minutes:
     description: "How long to keep retrying"
     required: false
